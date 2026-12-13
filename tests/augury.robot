@@ -1,5 +1,6 @@
 *** Settings ***
 Library       ../augury_api.py
+Library       ../test_hooks.py
 Test Setup    Api Reset
 
 *** Variables ***

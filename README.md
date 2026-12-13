@@ -16,7 +16,10 @@ Tested with Python 3.9 and Robot Framework 7.5.1.
 ## Project structure
 
 - `models.py`: the IoT model (Node and Endpoint types and their rules)
-- `augury_api.py`: the fake AuguryAPI used by the tests
+- `augury_api.py`: the fake AuguryAPI: the four functions the spec defines, and the
+  state they work on
+- `test_hooks.py`: helpers that only the tests use (create Nodes and Endpoints, poll,
+  drain a backlog, trigger a DFU, reset), kept apart from the API
 - `tests/augury.robot`: the Robot Framework suite
 - `docs/signal_processing.md`: answers to the signal-processing questions
 
@@ -107,7 +110,7 @@ is the idiomatic Python way and keeps access simple (`ep.version`).
 ## Fake API (`augury_api.py`)
 
 The fake API plays the role of the Augury cloud. Tests (Python or Robot) talk
-only to these functions, using simple values (strings, numbers, dicts), and never
+only to the API functions and the test helpers (`test_hooks.py`), using simple values (strings, numbers, dicts), and never
 touch the model objects directly. The domain rules stay in `models.py`; the API
 finds the right object and calls its methods.
 
@@ -126,8 +129,8 @@ The values are the objects themselves, so all data and rules stay in the model.
 ### Type lookup
 
 Tests pass a hardware type as a string (for example `"MOXA"`). `NODE_TYPES` and
-`EP_TYPES` map each type name to its class. Adding a new type means adding one
-line to the dictionary; the create functions do not change (no `if`/`elif` chain).
+`EP_TYPES` (in `test_hooks.py`) map each type name to its class. Adding a new type
+means adding one line to the dictionary; the create functions do not change (no `if`/`elif` chain).
 
 ### Required functions
 
@@ -143,10 +146,12 @@ line to the dictionary; the create functions do not change (no `if`/`elif` chain
 - `api_clear_ota_channel(ota_channel, version_artifact)`: removes the artifact
   from the channel. Returns 200 if that artifact was in the channel, otherwise 400.
 
-### Test helpers
+### Test helpers (`test_hooks.py`)
 
-These simulate things that happen on their own in the real system, so the tests
-can set up and drive scenarios. They return nothing; a wrong setup raises an
+These live in a separate module, so `augury_api.py` contains only the functions the
+spec defines. They work on the same state dictionaries (`augury_api.nodes`,
+`endpoints` and `channels`). They simulate things that happen on their own in the
+real system, so the tests can set up and drive scenarios. They return nothing; a wrong setup raises an
 exception, which fails the test. Status codes (200/400) are used only by the two
 OTA channel functions, as the spec defines.
 
@@ -181,6 +186,8 @@ OTA channel functions, as the spec defines.
 - Written in BDD style (Given / When / Then), with readable keywords built on the API.
 - `Api Reset` runs before each test (`Test Setup`), so tests are independent of
   each other and of their order.
+- The suite loads two Python libraries: `augury_api.py` (the API the spec defines) and
+  `test_hooks.py` (helpers for setting up and driving scenarios).
 - **OTA retries:** OTA results are checked with `Wait Until Keyword Succeeds`,
   3 retries, 1 second apart (`${RETRIES}` and `${INTERVAL}`). Each retry polls the
   Node's channel and checks the result; if it never appears, the test fails.
@@ -208,6 +215,3 @@ OTA channel functions, as the spec defines.
 - **A Node with all three Endpoint types.** The spec pairs each Node with one
   Endpoint of each type; the tests link one or two Endpoints to a Node, so they do
   not yet check that a DFU on one Endpoint leaves the other two unchanged.
-- **Separate the test helpers from the four required API functions**, for example
-  into a `test_hooks.py` module that the Robot suite loads as a second library, so
-  the API file contains only the functions the spec defines.
