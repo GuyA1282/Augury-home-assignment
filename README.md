@@ -208,9 +208,5 @@ OTA channel functions, as the spec defines.
 - **Clearing an OTA channel:** clearing the posted artifact before the Node polls
   cancels the update; clearing a different artifact returns 400 and the pending
   update still applies; clearing an empty channel returns 400.
-
-## What I would add with more time
-
-- **A Node with all three Endpoint types.** The spec pairs each Node with one
-  Endpoint of each type; the tests link one or two Endpoints to a Node, so they do
-  not yet check that a DFU on one Endpoint leaves the other two unchanged.
+- **A Node with all three Endpoint types**, as the spec pairs them (EP1, EP2 and
+  Canary_A on one Node): a DFU on one Endpoint leaves the other two unchanged.

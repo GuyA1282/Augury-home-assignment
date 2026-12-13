@@ -79,6 +79,13 @@ Clearing An Empty Channel Is Rejected
     Given A Node At Version    MOXA    MOXA_X    ${33}
     Then Clearing The Artifact From The Node Channel Returns    MOXA_X    moxa_34.swu    ${400}
 
+DFU On One Endpoint Leaves The Others Unchanged
+    Given A Node With All Endpoint Types    MOXA_X
+    When DFU Is Triggered    CAN_001    ${34}
+    Then The Endpoint Version Should Be    CAN_001    ${34}
+    And The Endpoint Version Should Be    EP1_001    ${33}
+    And The Endpoint Version Should Be    EP2_001    ${33}
+
 *** Keywords ***
 A Node At Version
     [Arguments]    ${type}    ${uuid}    ${version}
@@ -170,3 +177,12 @@ The Endpoint Should Have No Error
     [Arguments]    ${serial}
     ${ep}=    Api Get Endpoint By Serial    ${serial}
     Should Be Empty    ${ep}[last_error]
+
+A Node With All Endpoint Types
+    [Arguments]    ${uuid}
+    A Node At Version    MOXA    ${uuid}    ${33}
+    An Endpoint    EP1    EP1_001    ${3000}    ${33}    ${0}    ${uuid}
+    An Endpoint    EP2    EP2_001    ${3000}    ${33}    ${0}    ${uuid}
+    An Endpoint    Canary_A    CAN_001    ${3700}    ${33}    ${0}    ${uuid}
+    ${node}=    Api Get Node By Uuid    ${uuid}
+    Length Should Be    ${node}[endpoints]    3
