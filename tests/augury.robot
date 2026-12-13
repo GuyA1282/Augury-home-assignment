@@ -38,6 +38,35 @@ Post To Unknown Channel Is Rejected
     ${status}=    Api Post Version To Ota Channel    OTA_UNKNOWN    moxa_34.swu
     Should Be Equal As Integers    ${status}    400
 
+DFU Battery Threshold Is Enforced Per Endpoint Type
+    [Template]    Only The Endpoint At The Battery Threshold Updates
+    EP1         ${2500}
+    EP2         ${2500}
+    Canary_A    ${3600}
+
+OTA Artifact Matching Is Case-Insensitive
+    [Template]    An Artifact Updates The Moxa Node
+    MOXA_34.swu
+    Moxa_34.swu
+    moxa_34.swu
+
+Clearing The Channel Cancels A Pending OTA
+    Given A Node At Version    MOXA    MOXA_X    ${33}
+    And Artifact Is Posted To The Node Channel    MOXA_X    moxa_34.swu
+    When Clearing The Artifact From The Node Channel Returns    MOXA_X    moxa_34.swu    ${200}
+    And Api Poll Ota    MOXA_X
+    Then The Node Version Should Be    MOXA_X    ${33}
+
+Clearing A Different Artifact Keeps The Pending OTA
+    Given A Node At Version    MOXA    MOXA_X    ${33}
+    And Artifact Is Posted To The Node Channel    MOXA_X    moxa_34.swu
+    When Clearing The Artifact From The Node Channel Returns    MOXA_X    moxa_35.swu    ${400}
+    Then The Node Version Should Become    MOXA_X    ${34}
+
+Clearing An Empty Channel Is Rejected
+    Given A Node At Version    MOXA    MOXA_X    ${33}
+    Then Clearing The Artifact From The Node Channel Returns    MOXA_X    moxa_34.swu    ${400}
+
 *** Keywords ***
 A Node At Version
     [Arguments]    ${type}    ${uuid}    ${version}
@@ -94,3 +123,28 @@ The Endpoint Version Should Be
     [Arguments]    ${serial}    ${expected}
     ${ep}=    Api Get Endpoint By Serial    ${serial}
     Should Be Equal    ${ep}[version]    ${expected}
+
+Clearing The Artifact From The Node Channel Returns
+    [Arguments]    ${uuid}    ${artifact}    ${expected_status}
+    ${node}=    Api Get Node By Uuid    ${uuid}
+    ${status}=    Api Clear Ota Channel    ${node}[ota_channel]    ${artifact}
+    Should Be Equal As Integers    ${status}    ${expected_status}
+
+Only The Endpoint At The Battery Threshold Updates
+    [Arguments]    ${type}    ${threshold}
+    Api Reset
+    ${below}=    Evaluate    ${threshold} - 1
+    Given A Node At Version    MOXA    MOXA_X    ${33}
+    And An Endpoint    ${type}    EP_AT    ${threshold}    ${33}    ${0}    MOXA_X
+    And An Endpoint    ${type}    EP_BELOW    ${below}    ${33}    ${0}    MOXA_X
+    When DFU Is Triggered    EP_AT    ${34}
+    And DFU Is Triggered    EP_BELOW    ${34}
+    Then The Endpoint Version Should Be    EP_AT    ${34}
+    And The Endpoint Version Should Be    EP_BELOW    ${33}
+
+An Artifact Updates The Moxa Node
+    [Arguments]    ${artifact}
+    Api Reset
+    Given A Node At Version    MOXA    MOXA_X    ${33}
+    When Artifact Is Posted To The Node Channel    MOXA_X    ${artifact}
+    Then The Node Version Should Become    MOXA_X    ${34}

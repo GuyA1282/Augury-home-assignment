@@ -186,12 +186,28 @@ OTA channel functions, as the spec defines.
   Node's channel and checks the result; if it never appears, the test fails.
 - Negative tests pass when the system rejects correctly: a bad artifact, a
   deferred DFU, or a post to an unknown channel.
-
+- **Data-driven tests** use Robot's `[Template]`, so one test body runs for several
+  inputs:
+  - `DFU Battery Threshold Is Enforced Per Endpoint Type` runs for EP1, EP2 and
+    Canary_A. For each type, two Endpoints share a Node: one with a battery exactly
+    at the threshold (DFU allowed) and one with a battery one below it (DFU
+    deferred). This also catches `>` written instead of `>=`.
+  - `OTA Artifact Matching Is Case-Insensitive` posts `MOXA_34.swu`, `Moxa_34.swu`
+    and `moxa_34.swu` to a Moxa Node, and the Node must update every time.
+  - `Test Setup` runs once per test, not once per template row, so these keywords
+    call `Api Reset` themselves.
+- **Clearing an OTA channel:** clearing the posted artifact before the Node polls
+  cancels the update; clearing a different artifact returns 400 and the pending
+  update still applies; clearing an empty channel returns 400.
 
 ## What I would add with more time
-- **Boundary tests for battery thresholds** for each Endpoint type: exactly at the
-  threshold (DFU allowed) and one below it (DFU deferred).
-- **Case-insensitivity tests**: artifacts such as `MOXA_34.swu` and `Moxa_34.swu`.
+
 - **`last_error` on Endpoints**, so a deferred DFU reports its reason (backlog or
   battery). Each reason needs a different action: wait for the upload, or charge
   the battery.
+- **A Node with all three Endpoint types.** The spec pairs each Node with one
+  Endpoint of each type; the tests link one or two Endpoints to a Node, so they do
+  not yet check that a DFU on one Endpoint leaves the other two unchanged.
+- **Separate the test helpers from the four required API functions**, for example
+  into a `test_hooks.py` module that the Robot suite loads as a second library, so
+  the API file contains only the functions the spec defines.
