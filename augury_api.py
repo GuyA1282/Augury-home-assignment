@@ -16,6 +16,7 @@ def api_get_endpoint_by_serial(serial_number):
 		"uuid":ep.node_uuid,
 		"version":ep.version,
 		"backlog":ep.backlog,
+		"last_error":ep.last_error,
 	}
 
 

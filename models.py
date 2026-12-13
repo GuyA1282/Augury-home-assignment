@@ -20,6 +20,7 @@ class Endpoint(ABC):
 		self._version = version
 		self.backlog = backlog
 		self._node_uuid = node_uuid
+		self._last_error = ""  # reason of the last deferred DFU, if empty = no error
 	
 	@property
 	def serial_number(self):
@@ -32,13 +33,25 @@ class Endpoint(ABC):
 	@property
 	def node_uuid(self):
 		return self._node_uuid
+
+	@property
+	def last_error(self):
+		return self._last_error
 	
 	def drain_backlog(self):
 		self.backlog = 0
 	
 	def start_dfu(self, new_version):
-		if self.backlog == 0 and self.battery >= self.battery_threshold:
+		reasons = []
+		if self.backlog != 0:
+			reasons.append(f"backlog is {self.backlog}, it must be 0")
+		if self.battery < self.battery_threshold:
+			reasons.append(f"battery {self.battery} is below the threshold {self.battery_threshold}")
+		if reasons:
+			self._last_error = "DFU deferred: " + "; ".join(reasons)
+		else:
 			self._version = new_version
+			self._last_error = ""
 
 
 class EP1(Endpoint):

@@ -61,8 +61,8 @@ class, overridden by a plain class attribute in each subclass.
   The hardware type is compared case-insensitively.
 - Versions are whole numbers. There is no downgrade protection: any matching artifact or DFU
   version is accepted.
-- DFU is a single attempt: if the gating rules block it, nothing changes, and the test
-  triggers it again after the backlog drains.
+- DFU is a single attempt: if the gating rules block it, the version does not change (the
+  reason is stored in `last_error`), and the test triggers it again after the backlog drains.
 - `battery` and `backlog` are inputs to the DFU rules, so they stay public and tests can set them.
 
 ## Encapsulation
@@ -74,8 +74,8 @@ read-only `@property`.
 - **Identity fields** never change after creation: `serial_number` and
   `node_uuid` (Endpoint), `uuid` (Node).
 - **State fields** change only through the class's own methods, which
-  enforce the domain rules: `version` (Endpoint and Node) and
-  `last_error` (Node).
+  enforce the domain rules: `version` and `last_error`
+  (Endpoint and Node).
 
 Why: Python has no truly private attributes, so the underscore is a
 convention that means "internal, do not touch". The property has no
@@ -102,10 +102,12 @@ is the idiomatic Python way and keeps access simple (`ep.version`).
 ### Endpoint (EP1, EP2, Canary_A)
 
 - `start_dfu(new_version)`: a single DFU attempt. The version is updated only if
-  `backlog == 0` and `battery >= battery_threshold`; otherwise nothing changes.
+  `backlog == 0` and `battery >= battery_threshold`. Otherwise the version stays
+  unchanged and the reason (backlog, battery, or both) is stored in `last_error`.
+  A successful DFU clears `last_error`.
 - `drain_backlog()`: simulates the Endpoint uploading its pending samples, so
   `backlog` becomes 0.
-- `serial_number`, `node_uuid`, `version`: read-only.
+- `serial_number`, `node_uuid`, `version`, `last_error`: read-only.
 
 ## Fake API (`augury_api.py`)
 
@@ -136,7 +138,7 @@ means adding one line to the dictionary; the create functions do not change (no 
 
 - `api_get_endpoint_by_serial(serial_number)`: returns the Endpoint's data as a
   dict (`serial_number`, `battery`, `hardware_type`, `uuid`, `version`, plus
-  `backlog`).
+  `backlog` and `last_error`).
 - `api_get_node_by_uuid(uuid)`: returns the Node's data as a dict (`uuid`,
   `ota_channel`, `version`, `endpoints` as a list of serials, plus `last_error`).
 - `api_post_version_to_ota_channel(ota_channel, version_artifact)`: puts the
@@ -174,8 +176,8 @@ OTA channel functions, as the spec defines.
 ## Error handling
 
 - **Expected outcomes are not exceptions.** A mismatched OTA artifact stores a
-  message in `last_error`, and a deferred DFU simply changes nothing. Tests check
-  the result (`version`, `last_error`).
+  message in the Node's `last_error`, and a deferred DFU stores its reason in the
+  Endpoint's `last_error`. Tests check the result (`version`, `last_error`).
 - **Programming errors raise exceptions.** Linking an Endpoint to the wrong Node,
   or linking the same serial twice, raises `ValueError`. Looking up an unknown
   uuid or serial raises `KeyError`. A wrong setup fails loudly instead of leaving
@@ -209,9 +211,6 @@ OTA channel functions, as the spec defines.
 
 ## What I would add with more time
 
-- **`last_error` on Endpoints**, so a deferred DFU reports its reason (backlog or
-  battery). Each reason needs a different action: wait for the upload, or charge
-  the battery.
 - **A Node with all three Endpoint types.** The spec pairs each Node with one
   Endpoint of each type; the tests link one or two Endpoints to a Node, so they do
   not yet check that a DFU on one Endpoint leaves the other two unchanged.

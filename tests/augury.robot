@@ -25,15 +25,26 @@ DFU Waits For Backlog To Drain
     And An Endpoint    EP1    EP1_001    ${3000}    ${33}    ${5}    MOXA_X
     When DFU Is Triggered    EP1_001    ${34}
     Then The Endpoint Version Should Be    EP1_001    ${33}
+    And The Endpoint Error Should Mention    EP1_001    backlog
     When The Backlog Is Drained    EP1_001
     And DFU Is Triggered    EP1_001    ${34}
     Then The Endpoint Version Should Be    EP1_001    ${34}
+    And The Endpoint Should Have No Error    EP1_001
 
 DFU Is Deferred On Low Battery
     Given A Node At Version    MOXA    MOXA_X    ${33}
     And An Endpoint    Canary_A    CAN_001    ${3500}    ${33}    ${0}    MOXA_X
     When DFU Is Triggered    CAN_001    ${34}
     Then The Endpoint Version Should Be    CAN_001    ${33}
+    And The Endpoint Error Should Mention    CAN_001    battery
+
+DFU Reports Both Reasons When Backlog And Battery Block It
+    Given A Node At Version    MOXA    MOXA_X    ${33}
+    And An Endpoint    EP1    EP1_001    ${1000}    ${33}    ${5}    MOXA_X
+    When DFU Is Triggered    EP1_001    ${34}
+    Then The Endpoint Version Should Be    EP1_001    ${33}
+    And The Endpoint Error Should Mention    EP1_001    backlog
+    And The Endpoint Error Should Mention    EP1_001    battery
 
 Post To Unknown Channel Is Rejected
     ${status}=    Api Post Version To Ota Channel    OTA_UNKNOWN    moxa_34.swu
@@ -149,3 +160,13 @@ An Artifact Updates The Moxa Node
     Given A Node At Version    MOXA    MOXA_X    ${33}
     When Artifact Is Posted To The Node Channel    MOXA_X    ${artifact}
     Then The Node Version Should Become    MOXA_X    ${34}
+
+The Endpoint Error Should Mention
+    [Arguments]    ${serial}    ${text}
+    ${ep}=    Api Get Endpoint By Serial    ${serial}
+    Should Contain    ${ep}[last_error]    ${text}
+
+The Endpoint Should Have No Error
+    [Arguments]    ${serial}
+    ${ep}=    Api Get Endpoint By Serial    ${serial}
+    Should Be Empty    ${ep}[last_error]
